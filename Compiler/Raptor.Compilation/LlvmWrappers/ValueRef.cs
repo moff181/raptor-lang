@@ -293,6 +293,13 @@ public class ValueRef
             fieldType.PointerType());
     }
 
+    public ValueRef ExtractValue(IrBuilder builder, uint i, TypeRef fieldType)
+    {
+        return new ValueRef(
+            builder.CreateExtractValue(_llvm, i, $"extract{i}"),
+            fieldType);
+    }
+
     public ValueRef Gep(IrBuilder builder, ValueRef offset, TypeRef fieldType)
     {
         return new ValueRef(

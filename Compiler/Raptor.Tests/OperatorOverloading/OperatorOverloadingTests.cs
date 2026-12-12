@@ -91,7 +91,7 @@ public class OperatorOverloadingTests
     [TestCase("EqualsReturnPointer", LogRepo.InvalidOperatorOverload)]
     [TestCase("EqualsRhsHigherLevelPointer", LogRepo.InvalidOperatorOverload)]
     [TestCase("EqualsRhsMut", LogRepo.InvalidOperatorOverload)]
-    [TestCase("EqualsrhsNotPointer", LogRepo.InvalidOperatorOverload)]
+    [TestCase("EqualsRhsNotPointer", LogRepo.InvalidOperatorOverload)]
     [TestCase("PlusOutsideStruct", LogRepo.InvalidOperatorOverload)]
     [TestCase("MinusOutsideStruct", LogRepo.InvalidOperatorOverload)]
     [TestCase("MultiplyOutsideStruct", LogRepo.InvalidOperatorOverload)]

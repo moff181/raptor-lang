@@ -4,19 +4,8 @@ module Raptor.String;
 // This is the exported function that snprintf wraps. Variadic arguments are passed as an array of 8-byte slots.
 extern __stdio_common_vsprintf(options i64, buf i8 mut*, size i64, fmt i8*, locale i64, args i64*) i32;
 
-// Options 2 is _CRT_INTERNAL_PRINTF_STANDARD_SNPRINTF_BEHAVIOR
-fn FormatSingle(format string, size i32, slot i64*, allocator Allocator) string
-{
-    unsafe(PointerCast, CallUnsafe)
-    {
-        buf i8 mut[] = AllocArr!<i8>(size, allocator: allocator);
-        ptr i8 mut* = *(&buf as i8 mut**);
-
-        __stdio_common_vsprintf(2 as i64, ptr, size as i64, CStr(format), 0 as i64, slot);
-
-        return WrapCStr(ptr, allocator);
-    }
-}
+// Elsewhere (e.g. glibc on Linux) snprintf is a normal exported function. Only the extern that's called is linked.
+extern snprintf(buf i8 mut*, size i64, fmt i8*, ...) i32;
 
 export fn ToString(val f32, allocator Allocator = context.globalAllocator) string
 {
@@ -25,10 +14,7 @@ export fn ToString(val f32, allocator Allocator = context.globalAllocator) strin
 
 export fn ToString(val f64, allocator Allocator = context.globalAllocator) string
 {
-    unsafe(PointerCast)
-    {
-        return FormatSingle("%g", 32, &val as i64*, allocator);
-    }
+    return FormatF64("%g", 32, val, allocator);
 }
 
 export fn ToString(val i8, allocator Allocator = context.globalAllocator) string
@@ -68,5 +54,49 @@ export fn ToString!<T>(val T*, allocator Allocator = context.globalAllocator) st
     {
         // Max 16 hex digits, plus "0x" and null terminator
         return FormatSingle("%p", 32, &val as i64*, allocator);
+    }
+}
+
+// Formats a single integer or pointer sized value.
+// Options 2 is _CRT_INTERNAL_PRINTF_STANDARD_SNPRINTF_BEHAVIOR
+fn FormatSingle(format string, size i32, slot i64*, allocator Allocator) string
+{
+    unsafe(PointerCast, CallUnsafe)
+    {
+        buf i8 mut[] = AllocArr!<i8>(size, allocator: allocator);
+        ptr i8 mut* = *(&buf as i8 mut**);
+
+        #if (#os == OperatingSystem::Windows)
+        {
+            __stdio_common_vsprintf(2 as i64, ptr, size as i64, CStr(format), 0 as i64, slot);
+        }
+        #else
+        {
+            snprintf(ptr, size as i64, CStr(format), *slot);
+        }
+
+        return WrapCStr(ptr, allocator);
+    }
+}
+
+// Outside of Windows, floating point variadic arguments aren't passed the same way as integers (e.g. they go in SSE
+// registers on x86-64 Linux), so they can't be treated as an 8-byte slot.
+fn FormatF64(format string, size i32, val f64, allocator Allocator) string
+{
+    unsafe(PointerCast, CallUnsafe)
+    {
+        #if (#os == OperatingSystem::Windows)
+        {
+            return FormatSingle(format, size, &val as i64*, allocator);
+        }
+        #else
+        {
+            buf i8 mut[] = AllocArr!<i8>(size, allocator: allocator);
+            ptr i8 mut* = *(&buf as i8 mut**);
+
+            snprintf(ptr, size as i64, CStr(format), val);
+
+            return WrapCStr(ptr, allocator);
+        }
     }
 }

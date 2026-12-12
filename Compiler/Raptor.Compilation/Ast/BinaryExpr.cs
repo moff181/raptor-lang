@@ -2,6 +2,7 @@ using Raptor.Compilation.BuildLogging;
 using Raptor.Compilation.CodeGen;
 using Raptor.Compilation.Lexing;
 using Raptor.Compilation.LlvmWrappers;
+using Raptor.Compilation.Modules;
 using Raptor.Compilation.Parsing;
 using Raptor.Compilation.Variables;
 
@@ -75,11 +76,11 @@ public class BinaryExpr : IExpr
         }
         else
         {
-            return AnalyseOperatorOverload(context, forStore, lhsCodeGen, rhsCodeGen, lhsType, rhsType);
+            return AnalyseCustomTypes(context, forStore, lhsCodeGen, rhsCodeGen, lhsType, rhsType);
         }
     }
 
-    private ICodeGen AnalyseOperatorOverload(
+    private ICodeGen AnalyseCustomTypes(
         AnalysisContext context,
         bool forStore,
         ICodeGen lhsCodeGen,
@@ -91,13 +92,32 @@ public class BinaryExpr : IExpr
         {
             _buildState.Add(
                 LogRepo.InvalidBinaryOperation,
-                "Operator overloading is not supported for pointer types with more than 1 level of indirection.");
+                "Binary operators are not supported for pointer types with more than 1 level of indirection.");
             return new NoCodeGen(context.Primitives.Unknown);
         }
 
-        (IExpr, ICodeGen) lhsOpOverload = AdjustForOperatorOverload(lhsType, _lhs, lhsCodeGen);
-        (IExpr, ICodeGen) rhsOpOverload = AdjustForOperatorOverload(rhsType, _rhs, rhsCodeGen);
-        
+        TypeRef lhsBaseType = lhsType.BaseType();
+        TypeRef rhsBaseType = rhsType.BaseType();
+        if (lhsBaseType == rhsBaseType)
+        {
+            Struct? structType = context.ModuleContext.GetStruct(lhsBaseType);
+            if(structType == null)
+            {
+                _buildState.Add(
+                    LogRepo.InvalidBinaryOperation,
+                    $"Binary operators are not supported for type '{lhsBaseType.DisplayString()}'.");
+                return new NoCodeGen(context.Primitives.Unknown);
+            }
+
+            if(structType.StructType == StructType.Enum)
+            {
+                return AnalyseEnum(context, lhsCodeGen, rhsCodeGen, structType);
+            }
+        }
+
+        (IExpr, ICodeGen) lhsOpOverload = AdjustForCustomType(lhsType, _lhs, lhsCodeGen);
+        (IExpr, ICodeGen) rhsOpOverload = AdjustForCustomType(rhsType, _rhs, rhsCodeGen);
+
         var op = _op switch
         {
             Tokens.NotEqualsCheck => Tokens.EqualsCheck,
@@ -129,6 +149,31 @@ public class BinaryExpr : IExpr
             callExpr.Analyse(context, codeGen),
             lhsCodeGen.Type(context).IsPointer(),
             _buildState);
+    }
+
+    private ICodeGen AnalyseEnum(
+        AnalysisContext context,
+        ICodeGen lhsCodeGen,
+        ICodeGen rhsCodeGen,
+        Struct structType)
+    {
+        if(structType.EnumItems.Any(x => x.Value.Fields.Any()))
+        {
+            _buildState.Add(
+                LogRepo.InvalidBinaryOperation,
+                $"Comparison is not supported for tagged unions.");
+            return new NoCodeGen(context.Primitives.Unknown);
+        }
+
+        if(_op != Tokens.EqualsCheck && _op != Tokens.NotEqualsCheck)
+        {
+            _buildState.Add(
+                LogRepo.InvalidBinaryOperation,
+                $"Only equality and inequality operators are supported for enum types but found '{Tokens.ToString(_op)}'.");
+            return new NoCodeGen(context.Primitives.Unknown);
+        }
+
+        return new EnumComparisonCodeGen(lhsCodeGen, rhsCodeGen, _op, _buildState);
     }
 
     private ICodeGen AnalysePrimitives(AnalysisContext context, ICodeGen lhsCodeGen, ICodeGen rhsCodeGen, TypeRef lhsType, TypeRef rhsType)
@@ -193,7 +238,7 @@ public class BinaryExpr : IExpr
         return new SliceAccessCodeGen(lhsCodeGen, rhsCodeGen, sliceOnPointer, sliceIndexVariableName, _buildState);
     }
 
-    private (IExpr, ICodeGen) AdjustForOperatorOverload(TypeRef type, IExpr expr, ICodeGen codeGen)
+    private (IExpr, ICodeGen) AdjustForCustomType(TypeRef type, IExpr expr, ICodeGen codeGen)
     {
         if (type.IsPointer())
         {

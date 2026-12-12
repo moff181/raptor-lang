@@ -37,7 +37,12 @@ public class PartiallyGeneratedGenericFunction
         _functionName = functionName;
     }
 
-    public void Analyse(VariableInfos varInfos, UnsafeFlag unsafeFlag, bool unsafeExtern, ReflectionRepo reflectionRepo)
+    public void Analyse(
+        VariableInfos varInfos,
+        UnsafeFlag unsafeFlag,
+        bool unsafeExtern,
+        ReflectionRepo reflectionRepo,
+        TargetPlatform platform)
     {
         // Prevent logging it twice when chaining
         if(_moduleContext.ConstraintProvider.ConstraintsFailed)
@@ -55,7 +60,8 @@ public class PartiallyGeneratedGenericFunction
                 null,
                 null,
                 unsafeExtern,
-                reflectionRepo),
+                reflectionRepo,
+                platform),
             false);
     }
 

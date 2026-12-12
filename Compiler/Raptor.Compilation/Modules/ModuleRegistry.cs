@@ -97,7 +97,7 @@ public class ModuleRegistry
         _partiallyGeneratedArrays.Add(partiallyGeneratedArray);
     }
 
-    public void AnalysePartiallyGenerated(bool unsafeExtern, ReflectionRepo reflectionRepo)
+    public void AnalysePartiallyGenerated(bool unsafeExtern, ReflectionRepo reflectionRepo, TargetPlatform platform)
     {
         // The length of this may change during the analysis
         for (int i = 0; i < _partiallyGeneratedGenericStructs.Count; i++)
@@ -106,7 +106,8 @@ public class ModuleRegistry
                 new VariableInfos(),
                 UnsafeFlag.None,
                 unsafeExtern,
-                reflectionRepo);
+                reflectionRepo,
+                platform);
         }
 
         // The length of this may change during the analysis
@@ -116,7 +117,8 @@ public class ModuleRegistry
                 new VariableInfos(),
                 UnsafeFlag.None,
                 unsafeExtern,
-                reflectionRepo);
+                reflectionRepo,
+                platform);
         }
     }
 

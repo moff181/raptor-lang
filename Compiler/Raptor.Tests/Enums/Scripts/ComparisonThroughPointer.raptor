@@ -1,0 +1,31 @@
+module Main;
+
+extern printf(str i8*, ...);
+
+enum Test
+{
+	One,
+	Two
+}
+
+fn Main()
+{
+	a Test = Test::One;
+	b Test = Test::Two;
+
+	Compare(&a, b);
+	Compare(&b, b);
+}
+
+fn Compare(ptr Test*, value Test)
+{
+	if (ptr == value)
+	{
+		printf(CStr("equal\n"));
+	}
+
+	if (value != ptr)
+	{
+		printf(CStr("not equal\n"));
+	}
+}

@@ -1,0 +1,17 @@
+module Main;
+
+enum Test
+{
+	One,
+	Two
+}
+
+fn Main()
+{
+	a Test = Test::One;
+	b Test = Test::Two;
+
+	if (a < b)
+	{
+	}
+}

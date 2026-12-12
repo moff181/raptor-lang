@@ -413,3 +413,10 @@ obj/
 !LLVM-C.dll
 !Raptor.Llvm.dll
 !TestCLibrary.lib
+# Linux build outputs. The native layer is built with CMake, and the Raptor libraries are compiled
+# from source by build-linux.sh, rather than being committed like their Windows counterparts.
+Compiler/Raptor.Llvm/build/
+Compiler/Raptor.Compilation/libRaptor.Llvm.so
+Compiler/Raptor.Compilation/internals.a
+Compiler/Raptor.Compilation/Raptor.a
+Compiler/Raptor.Tests/TestCLibrary.a

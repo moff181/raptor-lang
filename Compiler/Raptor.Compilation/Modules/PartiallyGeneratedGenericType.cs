@@ -41,7 +41,12 @@ public class PartiallyGeneratedGenericType
         _moduleContext.ModuleRegistry.RegisterPartiallyGeneratedGenericStruct(this);
     }
 
-    public void Analyse(VariableInfos varInfos, UnsafeFlag unsafeFlag, bool unsafeExtern, ReflectionRepo reflectionRepo)
+    public void Analyse(
+        VariableInfos varInfos,
+        UnsafeFlag unsafeFlag,
+        bool unsafeExtern,
+        ReflectionRepo reflectionRepo,
+        TargetPlatform platform)
     {
         // Prevent logging it twice when chaining
         if (_moduleContext.ConstraintProvider.ConstraintsFailed)
@@ -59,7 +64,8 @@ public class PartiallyGeneratedGenericType
                 null,
                 null,
                 unsafeExtern,
-                reflectionRepo),
+                reflectionRepo,
+                platform),
             false);
     }
 

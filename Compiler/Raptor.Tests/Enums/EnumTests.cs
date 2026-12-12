@@ -11,6 +11,8 @@ public class EnumTests
     [TestCase("VariantsWithValues", "1, 2, 3\n4\n4\n5\n")]
     [TestCase("SwitchMutEnumMutPointerField", "10")]
     [TestCase("SwitchNonMutEnumMutPointerField", "10")]
+    [TestCase("Comparison", "a == b\na != c\nOne == One\nsame\n")]
+    [TestCase("ComparisonThroughPointer", "not equal\nequal\n")]
     public void TestResult(string file, string result)
     {
         TestRunner.TestResult([Path.Combine("Enums/Scripts", $"{file}.raptor")], result);
@@ -24,6 +26,10 @@ public class EnumTests
     [TestCase("ContainsItself", LogRepo.InvalidField)]
     [TestCase("ContainsVoid", LogRepo.InvalidField)]
     [TestCase("PublicEnumPrivateField", LogRepo.PrivateStructNonPrivateField)]
+    [TestCase("ComparisonTaggedUnion", LogRepo.InvalidBinaryOperation)]
+    [TestCase("ComparisonUnsupportedOperator", LogRepo.InvalidBinaryOperation)]
+    [TestCase("ComparisonDifferentEnums", LogRepo.InvalidArguments)]
+    [TestCase("ComparisonEnumToInt", LogRepo.InvalidArguments)]
     public void TestError(string file, params string[] errors)
     {
         TestRunner.TestErrors([Path.Combine("Enums/Scripts", $"{file}.raptor")], errors);

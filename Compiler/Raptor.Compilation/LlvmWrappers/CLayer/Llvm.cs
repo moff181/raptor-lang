@@ -6,7 +6,8 @@ namespace Raptor.Compilation.LlvmWrappers.CLayer;
 public class Llvm
 {
     #region Common
-    private const string Dll = "Raptor.Llvm.dll";
+    // No extension, so the runtime probes for the platform's naming: Raptor.Llvm.dll on Windows, libRaptor.Llvm.so on Linux
+    private const string Dll = "Raptor.Llvm";
 
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl, EntryPoint = "LlvmPrintValue", ExactSpelling = true)]
     public static unsafe extern void PrintValue(LlvmValueRef val);
@@ -309,6 +310,13 @@ public class Llvm
         LlvmBuilderRef builder,
         LlvmTypeRef type,
         LlvmValueRef ptr,
+        uint index,
+        sbyte* name);
+
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl, EntryPoint = "LlvmCreateExtractValue", ExactSpelling = true)]
+    public static unsafe extern LlvmValueRef CreateExtractValue(
+        LlvmBuilderRef builder,
+        LlvmValueRef aggregate,
         uint index,
         sbyte* name);
 

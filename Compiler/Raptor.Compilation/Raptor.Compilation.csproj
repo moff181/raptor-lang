@@ -32,6 +32,16 @@
     <None Update="Raptor.raptormanifest">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <!-- Linux equivalents of the above, which are built locally (see the README) rather than committed -->
+    <None Update="libRaptor.Llvm.so">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="internals.a">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Raptor.a">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

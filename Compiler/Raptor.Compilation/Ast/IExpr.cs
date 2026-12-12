@@ -22,15 +22,16 @@ public readonly record struct AnalysisContext(
     TypeRef? ReturnType,
     ILoop? Loop,
     bool UnsafeExtern,
-    ReflectionRepo Reflection)
+    ReflectionRepo Reflection,
+    TargetPlatform Platform)
 {
     public ModuleRegistry ModuleRegistry => ModuleContext.ModuleRegistry;
 
     public Primitives Primitives => ModuleRegistry.Primitives;
 
     public AnalysisContext WithVarInfos(VariableInfos newVarInfos) =>
-        new(ModuleContext, newVarInfos, UnsafeFlag, GenericLookup, ReturnType, Loop, UnsafeExtern, Reflection);
+        new(ModuleContext, newVarInfos, UnsafeFlag, GenericLookup, ReturnType, Loop, UnsafeExtern, Reflection, Platform);
 
     public AnalysisContext WithUnsafe(UnsafeFlag unsafeFlag) =>
-        new(ModuleContext, VarInfos, UnsafeFlag | unsafeFlag, GenericLookup, ReturnType, Loop, UnsafeExtern, Reflection);
+        new(ModuleContext, VarInfos, UnsafeFlag | unsafeFlag, GenericLookup, ReturnType, Loop, UnsafeExtern, Reflection, Platform);
 }

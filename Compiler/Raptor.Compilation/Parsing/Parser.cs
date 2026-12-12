@@ -328,6 +328,9 @@ public class Parser
                 case Tokens.MetaFunctionName:
                     isBlock = false;
                     return ParseMetaFunctionName();
+                case Tokens.MetaOs:
+                    isBlock = false;
+                    return ParseMetaOs();
                 case Tokens.Default:
                     isBlock = false;
                     return ParseDefault();
@@ -1954,6 +1957,13 @@ public class Parser
         BuildState buildState = _lexer.GetBuildState();
         _lexer.Next();
         return new MetaFunctionNameExpr(buildState);
+    }
+
+    private IExpr ParseMetaOs()
+    {
+        BuildState buildState = _lexer.GetBuildState();
+        _lexer.Next();
+        return new MetaOsExpr(buildState);
     }
 
     private DefaultExpr ParseDefault()

@@ -1,0 +1,16 @@
+module Main;
+
+enum Test
+{
+	One,
+	Two
+}
+
+fn Main()
+{
+	a Test = Test::One;
+
+	if (a == 0)
+	{
+	}
+}

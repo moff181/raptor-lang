@@ -1,3 +1,4 @@
+using Raptor.Compilation;
 using Raptor.Compilation.BuildLogging;
 
 namespace Raptor.Tests.Analysis;
@@ -186,6 +187,20 @@ public class AnalysisTests
         TestAnalysis(
             "Enum",
             Lines("Enum", "  exprType: void", "  line: 3", "  type: AnalysisTarget.Color"));
+    }
+
+    [Test]
+    public void EnumComparison()
+    {
+        TestAnalysis(
+            "EnumComparison",
+            Lines(
+                "EnumComparison",
+                "  exprType: bool",
+                "  line: 11",
+                "  op: 4",
+                "  Variable [a]",
+                "  Variable [b]"));
     }
 
     [Test]
@@ -632,8 +647,9 @@ public class AnalysisTests
         }
         finally
         {
-            File.Delete("test.exe");
-            File.Delete("bin/test.exe");
+            var platform = TargetPlatform.DetectHost();
+            File.Delete(platform.ExecutableFileName("test"));
+            File.Delete(Path.Combine("bin", platform.ExecutableFileName("test")));
         }
     }
 
@@ -644,10 +660,11 @@ public class AnalysisTests
 
     private static void TidyUp()
     {
+        var platform = TargetPlatform.DetectHost();
         File.Delete(OutputFile);
-        File.Delete("AnalysisTarget.lib");
+        File.Delete(platform.StaticLibraryFileName("AnalysisTarget"));
         File.Delete("AnalysisTarget.raptormanifest");
-        File.Delete("AnalysisTarget.obj");
+        File.Delete(platform.ObjectFileName("AnalysisTarget"));
         File.Delete("AnalysisTarget.pdb");
     }
 }

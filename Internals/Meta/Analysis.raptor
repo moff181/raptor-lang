@@ -69,6 +69,7 @@ export enum TypedExpr
     VariableDeclaration { expr TypedVariableDeclarationExpr* } = 44,
     While { expr TypedWhileExpr* } = 45,
     Constraint { expr TypedConstraintExpr* } = 46,
+    EnumComparison {expr TypedEnumComparisonExpr* } = 47,
 }
 
 export struct TypedFieldInit
@@ -441,4 +442,11 @@ export struct TypedConstraintExpr
     get genericArgDescriptions string[];
     get accessModifier AccessModifier;
     get functions TypedConstraintFunction[];
+}
+
+export struct TypedEnumComparisonExpr
+{
+    get lhs TypedExpression*;
+    get rhs TypedExpression*;
+    get op BinaryOperator;
 }

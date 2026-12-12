@@ -1,0 +1,17 @@
+module Main;
+
+enum Test
+{
+	One { A i32 },
+	Two
+}
+
+fn Main()
+{
+	a Test = Test::Two;
+	b Test = Test::Two;
+
+	if (a == b)
+	{
+	}
+}

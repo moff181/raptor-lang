@@ -14,6 +14,16 @@ extern _findnext64i32(handle i64, data i8 mut*) i32;
 extern _findclose(handle i64) i32;
 extern _errno() i32*;
 
+// Linux (glibc, 64-bit) equivalents. Only the externs that are actually called get linked.
+extern fseek(file i64, offset i64, origin i32) i32;
+extern ftell(file i64) i64;
+extern __errno_location() i32*;
+extern access(path i8*, mode i32) i32;
+extern opendir(path i8*) i64;
+extern readdir(dir i64) i64;
+extern closedir(dir i64) i32;
+extern memcpy(dest i8 mut*, src i64, count i64) i64;
+
 export fn FileCreate(path string) Maybe!<FileError>
 {
     unsafe(StructInternals)
@@ -125,10 +135,7 @@ export fn StandardFileRead(state i8 mut*, path string, allocator Allocator) Resu
             return Result!<string, FileError>::Error { err: ErrnoToFileError() };
         }
 
-        // 0 is SEEK_SET, 2 is SEEK_END
-        _fseeki64(file, 0 as i64, 2);
-        size i64 = _ftelli64(file);
-        _fseeki64(file, 0 as i64, 0);
+        size i64 = GetFileSize(file);
 
         if(size < 0 as i64)
         {
@@ -199,52 +206,108 @@ export fn StandardGetFilesInDirectory(state i8 mut*, path string, includeDirecto
         return Result!<string[+], FileError>::Error { err: FileError::NotFound };
     }
 
-    last i8 = path[path.length - 1];
-    pattern string mut;
-    if(last == 92 as i8 or last == 47 as i8)
+    #if (#os == OperatingSystem::Windows)
     {
-        pattern = path + "*";
-    }
-    else
-    {
-        // The lexer has no backslash escape, and the CRT accepts forward slashes
-        pattern = path + "/*";
-    }
-
-    unsafe(CallUnsafe)
-    {
-        // struct _finddata64i32_t is 296 bytes, with the attributes first and the file name at offset 36
-        data i8[320] mut = [320; 0 as i8];
-        handle i64 = _findfirst64i32(CStr(pattern), &data[0]);
-        Destroy(pattern);
-
-        if(handle < 0 as i64)
+        last i8 = path[path.length - 1];
+        pattern string mut;
+        if(last == 92 as i8 or last == 47 as i8)
         {
-            return Result!<string[+], FileError>::Error { err: ErrnoToFileError() };
+            pattern = path + "*";
+        }
+        else
+        {
+            // The lexer has no backslash escape, and the CRT accepts forward slashes
+            pattern = path + "/*";
         }
 
-        result string[+] mut = List!<string>(allocator: allocator);
-        done bool mut = false;
-        while(!done)
+        unsafe(CallUnsafe)
         {
-            name string = WrapCStr(&data[36]);
+            // struct _finddata64i32_t is 296 bytes, with the attributes first and the file name at offset 36
+            data i8[320] mut = [320; 0 as i8];
+            handle i64 = _findfirst64i32(CStr(pattern), &data[0]);
+            Destroy(pattern);
 
-            // _A_SUBDIR is 0x10
-            isDirectory bool = bitAnd(data[0], 16 as i8) != 0 as i8;
-
-            if(name != "." and name != ".." and (includeDirectories or !isDirectory))
+            if(handle < 0 as i64)
             {
-                Add!<string>(&result, Clone(name, allocator: allocator));
+                return Result!<string[+], FileError>::Error { err: ErrnoToFileError() };
             }
 
-            if(_findnext64i32(handle, &data[0]) != 0)
+            result string[+] mut = List!<string>(allocator: allocator);
+            done bool mut = false;
+            while(!done)
             {
-                done = true;
+                name string = WrapCStr(&data[36]);
+
+                // _A_SUBDIR is 0x10
+                isDirectory bool = bitAnd(data[0], 16 as i8) != 0 as i8;
+
+                if(name != "." and name != ".." and (includeDirectories or !isDirectory))
+                {
+                    Add!<string>(&result, Clone(name, allocator: allocator));
+                }
+
+                if(_findnext64i32(handle, &data[0]) != 0)
+                {
+                    done = true;
+                }
             }
+
+            _findclose(handle);
+            return Result!<string[+], FileError>::Ok { val: result };
         }
+    }
+    #else
+    {
+        unsafe(CallUnsafe)
+        {
+            dir i64 = opendir(CStr(path));
+            if(dir == 0 as i64)
+            {
+                return Result!<string[+], FileError>::Error { err: ErrnoToFileError() };
+            }
 
-        _findclose(handle);
-        return Result!<string[+], FileError>::Ok { val: result };
+            result string[+] mut = List!<string>(allocator: allocator);
+            // struct dirent: d_reclen (u16) at offset 16, d_type at 18, d_name at 19
+            data i8[320] mut = [320; 0 as i8];
+            done bool mut = false;
+            while(!done)
+            {
+                entry i64 = readdir(dir);
+                if(entry == 0 as i64)
+                {
+                    done = true;
+                }
+                else
+                {
+                    memcpy(&data[0], entry, 19 as i64);
+                    lo i32 mut = data[16] as i32;
+                    if(lo < 0)
+                    {
+                        lo = lo + 256;
+                    }
+                    reclen i32 mut = lo + (data[17] as i32) * 256;
+                    if(reclen > 300)
+                    {
+                        reclen = 300;
+                    }
+                    memcpy(&data[0], entry, reclen as i64);
+                    data[319] = 0 as i8;
+
+                    name string = WrapCStr(&data[19]);
+
+                    // DT_DIR is 4
+                    isDirectory bool = data[18] == 4 as i8;
+
+                    if(name != "." and name != ".." and (includeDirectories or !isDirectory))
+                    {
+                        Add!<string>(&result, Clone(name, allocator: allocator));
+                    }
+                }
+            }
+
+            closedir(dir);
+            return Result!<string[+], FileError>::Ok { val: result };
+        }
     }
 }
 
@@ -267,8 +330,16 @@ fn ErrnoToFileError() FileError
     code i32 mut = 0;
     unsafe(CallUnsafe)
     {
-        errnoPtr i32* = _errno();
-        code = *errnoPtr;
+        #if (#os == OperatingSystem::Windows)
+        {
+            errnoPtr i32* = _errno();
+            code = *errnoPtr;
+        }
+        #else
+        {
+            errnoPtr i32* = __errno_location();
+            code = *errnoPtr;
+        }
     }
 
     result FileError mut = FileError::Unknown;
@@ -284,24 +355,66 @@ fn ErrnoToFileError() FileError
     return result;
 }
 
+fn GetFileSize(file i64) i64
+{
+    unsafe(CallUnsafe)
+    {
+        // 0 is SEEK_SET, 2 is SEEK_END
+        #if (#os == OperatingSystem::Windows)
+        {
+            _fseeki64(file, 0 as i64, 2);
+            size i64 = _ftelli64(file);
+            _fseeki64(file, 0 as i64, 0);
+            return size;
+        }
+        #else
+        {
+            fseek(file, 0 as i64, 2);
+            size i64 = ftell(file);
+            fseek(file, 0 as i64, 0);
+            return size;
+        }
+    }
+}
+
 fn GetPathKind(path string) PathKind
 {
     unsafe(CallUnsafe)
     {
-        // struct _stat64i32 is 48 bytes
-        buffer i8[64] mut = [64; 0 as i8];
-        if(_stat64i32(CStr(path), &buffer[0]) != 0)
+        #if (#os == OperatingSystem::Windows)
         {
-            return PathKind::Missing;
-        }
+            // struct _stat64i32 is 48 bytes
+            buffer i8[64] mut = [64; 0 as i8];
+            if(_stat64i32(CStr(path), &buffer[0]) != 0)
+            {
+                return PathKind::Missing;
+            }
 
-        // st_mode is a 16-bit value at offset 6. _S_IFDIR (0x4000) is bit 6 of the high byte.
-        if(bitAnd(buffer[7], 64 as i8) != 0 as i8)
+            // st_mode is a 16-bit value at offset 6. _S_IFDIR (0x4000) is bit 6 of the high byte.
+            if(bitAnd(buffer[7], 64 as i8) != 0 as i8)
+            {
+                return PathKind::Directory;
+            }
+
+            return PathKind::File;
+        }
+        #else
         {
-            return PathKind::Directory;
-        }
+            // fopen succeeds on directories on Linux, so opendir is used to tell them apart
+            dir i64 = opendir(CStr(path));
+            if(dir != 0 as i64)
+            {
+                closedir(dir);
+                return PathKind::Directory;
+            }
 
-        return PathKind::File;
+            if(access(CStr(path), 0) != 0)
+            {
+                return PathKind::Missing;
+            }
+
+            return PathKind::File;
+        }
     }
 }
 

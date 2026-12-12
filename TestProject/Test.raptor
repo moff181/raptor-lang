@@ -1,11 +1,14 @@
 module Main;
 
-using Raptor.IO;
+extern printf(str i8*, ...);
 
 fn Main()
 {
-    Log("This is a debug string", LogLevel::Debug);
-    Log("This is an info string", LogLevel::Info);
-    Log("This is a warn string", LogLevel::Warn);
-    Log("This is an error string", LogLevel::Error);
+    switch(#os)
+    {
+        case .Windows:
+            printf(CStr("Windows\n"));
+        case .Linux:
+            printf(CStr("Linux\n"));
+    }
 }

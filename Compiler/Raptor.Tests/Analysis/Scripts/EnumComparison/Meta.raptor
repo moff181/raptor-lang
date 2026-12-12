@@ -1,0 +1,27 @@
+module Main;
+
+using Meta;
+
+fn TargetFile() string
+{
+    return Clone("../../../Raptor.Tests/Analysis/Scripts/EnumComparison/Target.raptor");
+}
+
+fn Dump(f i8*, expr TypedExpression*, indent i32)
+{
+    switch(*expr.expr)
+    {
+        case .Function(e):
+            DumpMaybeAll(f, e.body, indent);
+        case .Return(e):
+            DumpMaybe(f, e.value, indent);
+        case .EnumComparison(e):
+            Header(f, indent, "EnumComparison", expr);
+            FieldInt(f, indent + 1, "op", e.op as i32);
+            Dump(f, e.lhs, indent + 1);
+            Dump(f, e.rhs, indent + 1);
+        case .Variable(e):
+            LineStr(f, indent, "Variable", e.name);
+        default: {}
+    }
+}

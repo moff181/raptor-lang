@@ -94,11 +94,13 @@ internal class Program
         allFlags.Add("debugSymbols", debugSymbols.ToString().ToLower());
         allFlags.Add("noUnsafeExtern", (!unsafeExtern).ToString().ToLower());
 
+        TargetPlatform platform = TargetPlatform.DetectHost();
+
 #if !DEBUG
         try
         {
 #endif
-        Compiler.Compile(
+            Compiler.Compile(
                 new CompileOptions(
                     files.ToArray(),
                     OptimisationLevel.None,
@@ -113,7 +115,8 @@ internal class Program
                     emitIiToFile),
                 logger,
                 null,
-                new Dictionary<string, string>());
+                new Dictionary<string, string>(),
+                platform);
 #if !DEBUG
         }
         catch (CompilerException e)

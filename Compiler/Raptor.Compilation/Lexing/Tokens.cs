@@ -74,6 +74,7 @@ public static class Tokens
     public const int MetaIf = -115;
     public const int MetaElse = -116;
     public const int MetaCompileFlag = -117;
+    public const int MetaOs = -118;
 
     public const int BitAnd = -120;
     public const int BitOr = -121;
@@ -247,6 +248,8 @@ public static class Tokens
                 return "defer";
             case MetaCompileFlag:
                 return "#compileFlag";
+            case MetaOs:
+                return "#os";
             default:
                 return ((char)tok).ToString();
         }

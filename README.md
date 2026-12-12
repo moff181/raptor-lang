@@ -8,10 +8,10 @@ Raptor is a high performance systems language, using manual memory management, d
 
 Raptor is designed to strongly support [metaprogramming](#meta-program), but this is not yet fully built.
 
-Currently only Windows is supported. There are still lots of bugs and issues to address, as well as improvements to be made.
+Windows and Linux (x86-64) are supported. There are still lots of bugs and issues to address, as well as improvements to be made.
 
 ## Quick Start
-Download the compiler and add the directory to your $PATH.
+Download the latest release for your platform, extract it, and add the directory to your $PATH. See [Requirements](#requirements) for anything you need to have installed first.
 
 * `raptor /new <projectName> <exe/lib>` - creates a new project in a new folder
 * `cd <projectName>` - move into the new directory
@@ -20,6 +20,20 @@ Download the compiler and add the directory to your $PATH.
 `Meta.raptor` controls the project and compile settings, while the other file acts as a starting point for your source code.
 
 To setup syntax highlighting in VS Code, see [raptor-vscode](raptor-vscode).
+
+## Requirements
+The release includes the compiler, its LLVM dependency, and the internals and standard libraries.
+
+### Windows
+The linker (`lld-link`) and library tool (`llvm-lib`) are included, but the C standard library is not. Install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) with the "Desktop development with C++" workload, which provides the C runtime libraries (`libcmt`, `libvcruntime` and `libucrt`).
+
+### Linux
+The compiler links using tools from your system, which are not included in the release:
+* A C compiler (`cc`, such as gcc or clang), used to link executables. Set `$CC` to use a different one.
+* `ar` (from binutils), used to create libraries. Set `$AR` to use a different one.
+* `libz` and `libncursesw`, which are already installed on most systems.
+
+On Ubuntu/Debian, `sudo apt install build-essential` provides everything needed.
 
 ## Primitive Types
 | Type | Description                      |
@@ -1777,7 +1791,7 @@ fn Main()
 ## Libraries
 You can make your project a library but changing the OutputType in your [meta-program](#meta-program). To include a library, you can add an `IncludedLibrary` to your meta-program.
 
-When compiled, libraries produce both a `.lib` and `.raptormanifest`. Both of these are required for the library to be used in other libraries/applications.
+When compiled, libraries produce both a `.lib` (`.a` on Linux) and `.raptormanifest`. Both of these are required for the library to be used in other libraries/applications.
 
 `Main` cannot exist in a library.
 
@@ -1833,6 +1847,9 @@ The following meta statements can be used to log information to the compiler:
 * `#info` - Add a non-fatal information log to the build logs
 * `#warn` - Add a non-fatal warning log to the build logs
 * `#error` - Add a fatal error log to the build logs
+
+### Platform
+* `#os` - Returns an `OperatingSystem` enum representing the currently running system's operating system.
 
 ### Compile Time If/Else
 
@@ -2017,6 +2034,21 @@ d1 bool = #compileFlag("MyCustomFlag", false);
 // Meta program: Add!<AdditionalCompileFlag>(&additionalCompileFlags, AdditionalCompileFlag { name: "MyCustomFlag", value: "Hello" });
 // This will be a compile error because "Hello" cannot be parsed to an i32
 e1 i32 = #compileFlag("MyCustomFlag", 0);
+```
+
+The compiler also provides the following built-in flags, which can be used with `#if` to write platform specific code. Flags passed to the compiler or set by a meta program take precedence over these.
+* `raptor.windows` - `true` when compiling on Windows
+* `raptor.linux` - `true` when compiling on Linux
+
+```
+#if (#compileFlag("raptor.windows", false))
+{
+  // Windows only code
+}
+#else
+{
+  // Code for other platforms
+}
 ```
 
 ## Reflection

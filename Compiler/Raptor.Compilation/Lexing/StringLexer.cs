@@ -61,6 +61,7 @@ public class StringLexer
         { "if", Tokens.MetaIf },
         { "else", Tokens.MetaElse },
         { "compileFlag", Tokens.MetaCompileFlag },
+        { "os", Tokens.MetaOs },
     };
 
     private readonly string _inputStr;

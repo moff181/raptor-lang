@@ -43,7 +43,8 @@ public class WhileExpr : IExpr, ILoop
                 context.ReturnType,
                 this,
                 context.UnsafeExtern,
-                context.Reflection),
+                context.Reflection,
+                context.Platform),
             _buildState);
 
         var maybes = new HashSet<string>();

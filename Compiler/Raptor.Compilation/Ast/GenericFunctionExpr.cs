@@ -135,7 +135,8 @@ internal class GenericFunctionExpr : ITopLevelExpr
                 context.ReturnType,
                 context.Loop,
                 context.UnsafeExtern,
-                context.Reflection),
+                context.Reflection,
+                context.Platform),
             false);
 
         return new AnalysisSerialisationOnlyCodeGen(

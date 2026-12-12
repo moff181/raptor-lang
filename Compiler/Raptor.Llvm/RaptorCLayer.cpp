@@ -18,6 +18,13 @@
 #include "llvm/Passes/PassBuilder.h"
 
 #include "llvm/ExecutionEngine/Orc/ExecutionUtils.h"
+#include "llvm/ExecutionEngine/Orc/LLJIT.h"
+#include "llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h"
+#include "llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h"
+#include "llvm/ExecutionEngine/Orc/ThreadSafeModule.h"
+#include "llvm/Bitcode/BitcodeReader.h"
+#include "llvm/Bitcode/BitcodeWriter.h"
+#include "llvm/Support/raw_ostream.h"
 #include "llvm/ExecutionEngine/SectionMemoryManager.h"
 #include "llvm/Support/Memory.h"
 #include "llvm/Object/ObjectFile.h"
@@ -26,10 +33,21 @@
 using namespace llvm;
 using namespace llvm::object;
 
+#if defined(_WIN32)
 #define RAPTOR_C_LAYER_API __declspec(dllexport)
+#else
+#define RAPTOR_C_LAYER_API __attribute__((visibility("default")))
+#endif
+
+#if !defined(_WIN32)
+#include <mutex>
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
+#if defined(_WIN32)
 	// RuntimeDyld resolves IMAGE_REL_AMD64_ADDR32NB relative to the lowest section address and requires every target
 	// to be at or above it and within 4GB. The default mapper lets the OS place each block independently, which
 	// intermittently violates that. This hands out blocks in ascending order from a single reserved region.
@@ -136,6 +154,7 @@ namespace
 	public:
 		ContiguousSectionMemoryManager() : SectionMemoryManager(&mapper) {}
 	};
+#endif
 }
 
 extern "C"
@@ -214,7 +233,7 @@ extern "C"
 	RAPTOR_C_LAYER_API void LlvmGetTargetFromTriple(const char* triple, const Target** target)
 	{
 		std::string err;
-		const Target* result = TargetRegistry::lookupTarget("x86_64-pc-windows-msvc", err);
+		const Target* result = TargetRegistry::lookupTarget(triple, err);
 
 		if (!result)
 		{
@@ -518,10 +537,9 @@ extern "C"
 		{
 			return ConstantAggregateZero::get(type);
 		}
-		else if(type->isIntegerTy() || type->isFloatingPointTy())
-		{
-			return Constant::getNullValue(type);
-		}
+
+		// Integers, floats, pointers, etc.
+		return Constant::getNullValue(type);
 	}
 
 	RAPTOR_C_LAYER_API FunctionType* LlvmFunctionType(Type* returnType, Type** params, unsigned int paramCount, bool isVarArg)
@@ -722,6 +740,11 @@ extern "C"
 	RAPTOR_C_LAYER_API Value* LlvmCreateStructGep(IRBuilder<>* builder, Type* type, Value* ptr, uint32_t index, const char* name)
 	{
 		return builder->CreateStructGEP(type, ptr, index, Twine(name));
+	}
+
+	RAPTOR_C_LAYER_API Value* LlvmCreateExtractValue(IRBuilder<>* builder, Value* aggregate, uint32_t index, const char* name)
+	{
+		return builder->CreateExtractValue(aggregate, index, Twine(name));
 	}
 
 	RAPTOR_C_LAYER_API Value* LlvmCreatePointerCast(IRBuilder<>* builder, Value* val, Type* destType, const char* name)
@@ -1145,57 +1168,128 @@ extern "C"
 			sdk);
 	}
 	
-	RAPTOR_C_LAYER_API ExecutionEngine* CreateJitForModule(Module* module, const char** libraries, int librariesCount)
+	struct RaptorJit
 	{
-		std::string err;
+		std::unique_ptr<orc::LLJIT> jit;
+	};
 
-		std::unique_ptr<Module> moduleUp(module);
+	static void* LookupJitSymbol(RaptorJit* engine, const char* symbol)
+	{
+		auto address = engine->jit->lookup(symbol);
+		if (!address)
+		{
+			logAllUnhandledErrors(address.takeError(), errs(), "Couldn't find function: ");
+			return nullptr;
+		}
 
-		EngineBuilder builder(std::move(moduleUp));
-		builder.setEngineKind(EngineKind::JIT);
-		builder.setOptLevel(CodeGenOptLevel::None);
-		builder.setMCJITMemoryManager(std::make_unique<ContiguousSectionMemoryManager>());
-		builder.setErrorStr(&err);
-		ExecutionEngine* engine = builder.create();
+		return address->toPtr<void*>();
+	}
+
+	RAPTOR_C_LAYER_API RaptorJit* CreateJitForModule(Module* module, const char** libraries, int librariesCount)
+	{
+		using namespace llvm::orc;
+
+		// The module's context belongs to the caller, so the module is copied into a context the JIT owns
+		SmallVector<char, 0> bitcode;
+		raw_svector_ostream bitcodeStream(bitcode);
+		WriteBitcodeToFile(*module, bitcodeStream);
+
+		auto context = std::make_unique<LLVMContext>();
+		Expected<std::unique_ptr<Module>> parsed = parseBitcodeFile(
+			MemoryBufferRef(StringRef(bitcode.data(), bitcode.size()), "meta"), *context);
+
+		if (!parsed)
+		{
+			logAllUnhandledErrors(parsed.takeError(), errs(), "Failed to copy module for JIT: ");
+			return nullptr;
+		}
+
+		auto targetMachineBuilder = JITTargetMachineBuilder::detectHost();
+		if (!targetMachineBuilder)
+		{
+			logAllUnhandledErrors(targetMachineBuilder.takeError(), errs(), "Failed to detect host: ");
+			return nullptr;
+		}
+
+		targetMachineBuilder->setRelocationModel(Reloc::PIC_);
+		targetMachineBuilder->setCodeModel(CodeModel::Small);
+		targetMachineBuilder->setCodeGenOptLevel(CodeGenOptLevel::None);
+
+		auto jit = LLJITBuilder()
+			.setJITTargetMachineBuilder(std::move(*targetMachineBuilder))
+			.setObjectLinkingLayerCreator([](ExecutionSession& session, const Triple&)
+				-> Expected<std::unique_ptr<ObjectLayer>>
+				{
+#if defined(_WIN32)
+					// JITLink can't resolve the linker-provided __ImageBase that COFF relocations need, so Windows
+					// stays on RuntimeDyld (as the old MCJIT path did) with the contiguous memory manager.
+					auto layer = std::make_unique<RTDyldObjectLinkingLayer>(
+						session, []() -> std::unique_ptr<RuntimeDyld::MemoryManager>
+						{
+							return std::make_unique<ContiguousSectionMemoryManager>();
+						});
+					layer->setOverrideObjectFlagsWithResponsibilityFlags(true);
+					layer->setAutoClaimResponsibilityForObjectSymbols(true);
+					return std::move(layer);
+#else
+					// LLJIT defaults to RuntimeDyld for ELF x86-64, so JITLink is asked for explicitly
+					return std::make_unique<ObjectLinkingLayer>(session);
+#endif
+				})
+			.create();
+
+		if (!jit)
+		{
+			logAllUnhandledErrors(jit.takeError(), errs(), "Failed to create JIT: ");
+			return nullptr;
+		}
+
+		JITDylib& mainDylib = (*jit)->getMainJITDylib();
 
 		for (int i = 0; i < librariesCount; i++)
 		{
-			ErrorOr<std::unique_ptr<MemoryBuffer>> buffer = MemoryBuffer::getFile(libraries[i]);
-
-			if (!buffer)
+			auto library = StaticLibraryDefinitionGenerator::Load((*jit)->getObjLinkingLayer(), libraries[i]);
+			if (!library)
 			{
-				std::cout << "Archive buffer creation failed: " << buffer.getError() << std::endl;
+				logAllUnhandledErrors(library.takeError(), errs(), "Error loading archive: ");
 				return nullptr;
 			}
 
-			Expected<std::unique_ptr<Archive>> objectOrError =
-				Archive::create(buffer.get()->getMemBufferRef());
-
-			if (!objectOrError)
-			{
-				logAllUnhandledErrors(objectOrError.takeError(), errs(), "Error creating archive: ");
-				return nullptr;
-			}
-
-			std::unique_ptr<Archive> objectFile(std::move(objectOrError.get()));
-
-			auto owningObject = OwningBinary<Archive>(std::move(objectFile), std::move(buffer.get()));
-
-			engine->addArchive(std::move(owningObject));
+			mainDylib.addGenerator(std::move(*library));
 		}
 
-		return engine;
+		// Libc and anything else already loaded into this process
+		auto process = DynamicLibrarySearchGenerator::GetForCurrentProcess((*jit)->getDataLayout().getGlobalPrefix());
+		if (!process)
+		{
+			logAllUnhandledErrors(process.takeError(), errs(), "Failed to search process symbols: ");
+			return nullptr;
+		}
+
+		mainDylib.addGenerator(std::move(*process));
+
+		if (Error error = (*jit)->addIRModule(ThreadSafeModule(std::move(*parsed), std::move(context))))
+		{
+			logAllUnhandledErrors(std::move(error), errs(), "Failed to add module to JIT: ");
+			return nullptr;
+		}
+
+		if (Error error = (*jit)->initialize(mainDylib))
+		{
+			logAllUnhandledErrors(std::move(error), errs(), "Failed to initialise JIT: ");
+			return nullptr;
+		}
+
+		auto* result = new RaptorJit();
+		result->jit = std::move(*jit);
+		return result;
 	}
 
-	RAPTOR_C_LAYER_API void* CallJitGetProject(ExecutionEngine* engine, void* compileFlags)
+	RAPTOR_C_LAYER_API void* CallJitGetProject(RaptorJit* engine, void* compileFlags)
 	{
-		const char* symbol = "!@meta.GetProject";
-		uint64_t address = engine->getFunctionAddress(symbol);
-
-		auto func = reinterpret_cast<void* (*)(void*)>(address);
+		auto func = reinterpret_cast<void* (*)(void*)>(LookupJitSymbol(engine, "!@meta.GetProject"));
 		if (!func)
 		{
-			std::cout << "Couldn't find function: " << symbol << std::endl;
 			return nullptr;
 		}
 
@@ -1205,40 +1299,32 @@ extern "C"
 		return project;
 	}
 
-	void CallJitWithBuildLogs(ExecutionEngine* engine, void* buildLogs, void* compileFlags, const char* function)
+	static void CallJitWithBuildLogs(RaptorJit* engine, void* buildLogs, void* compileFlags, const char* function)
 	{
-		const char* symbol = function;
-		uint64_t address = engine->getFunctionAddress(symbol);
-
-		auto func = reinterpret_cast<void (*)(void*, void*)>(address);
+		auto func = reinterpret_cast<void (*)(void*, void*)>(LookupJitSymbol(engine, function));
 		if (!func)
 		{
-			std::cout << "Couldn't find function: " << symbol << std::endl;
 			return;
 		}
 
 		func(buildLogs, compileFlags);
 	}
 
-	RAPTOR_C_LAYER_API void CallJitOnSuccess(ExecutionEngine* engine, void* buildLogs, void* compileFlags)
+	RAPTOR_C_LAYER_API void CallJitOnSuccess(RaptorJit* engine, void* buildLogs, void* compileFlags)
 	{
 		CallJitWithBuildLogs(engine, buildLogs, compileFlags, "!@meta.OnSuccess");
 	}
 
-	RAPTOR_C_LAYER_API void CallJitOnFailure(ExecutionEngine* engine, void* buildLogs, void* compileFlags)
+	RAPTOR_C_LAYER_API void CallJitOnFailure(RaptorJit* engine, void* buildLogs, void* compileFlags)
 	{
 		CallJitWithBuildLogs(engine, buildLogs, compileFlags, "!@meta.OnFailure");
 	}
 
-	RAPTOR_C_LAYER_API void* CallJitAnalysis(ExecutionEngine* engine, void* buildLogs, void* compileFlags, void* ast)
+	RAPTOR_C_LAYER_API void* CallJitAnalysis(RaptorJit* engine, void* buildLogs, void* compileFlags, void* ast)
 	{
-		const char* symbol = "!@meta.Analyse";
-		uint64_t address = engine->getFunctionAddress(symbol);
-
-		auto func = reinterpret_cast<void* (*)(void*, void*, void*)>(address);
+		auto func = reinterpret_cast<void* (*)(void*, void*, void*)>(LookupJitSymbol(engine, "!@meta.Analyse"));
 		if (!func)
 		{
-			std::cout << "Couldn't find function: " << symbol << std::endl;
 			return nullptr;
 		}
 

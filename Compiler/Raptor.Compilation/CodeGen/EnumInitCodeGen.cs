@@ -94,7 +94,27 @@ public class EnumInitCodeGen : ICodeGen
         return context.VarInfos.Get(_variableName);
     }
 
-    public CompTimeValue? AsCompTimeValue(AnalysisContext analysisContext) => null;
+    public CompTimeValue? AsCompTimeValue(AnalysisContext analysisContext)
+    {
+        if(_type.IsPointer())
+        {
+            return null;
+        }
+
+        Struct @struct = analysisContext.ModuleContext.GetStruct(_type)
+            ?? throw new CompilerException("Enum initialiser for invalid.");
+
+        if(@struct.EnumItems.Any(x => x.Value.Fields.Any()))
+        {
+            return null;
+        }
+
+        EnumVariant variant = @struct.EnumItems[_variantName];
+        var fields = new Dictionary<string, CompTimeValue>();
+        fields.Add(EnumExpr.InbuiltEnumValueFieldName, new CompTimeValue(variant.Value, analysisContext.Primitives.I32));
+
+        return new CompTimeValue(fields, _type);
+    }
 
     public bool Returns(Primitives primitives) => false;
 

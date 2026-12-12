@@ -9,6 +9,8 @@ namespace Raptor.Compilation.Ast;
 
 public class EnumExpr : ITopLevelExpr
 {
+    public const string InbuiltEnumValueFieldName = "!!inbuilt_enum_value";
+
     private readonly string _name;
     private readonly Dictionary<string, EnumVariantDescription> _items;
     private readonly AccessModifier _access;
@@ -65,7 +67,7 @@ public class EnumExpr : ITopLevelExpr
 
         var fields = new List<StructField>
         {
-            new StructField("!!inbuilt_enum_value", moduleContext.I32, AccessModifier.Public, (IExpr?)null),
+            new StructField(InbuiltEnumValueFieldName, moduleContext.I32, AccessModifier.Public, (IExpr?)null),
         };
 
         Dictionary<string, EnumVariant> items = _items.ToDictionary(

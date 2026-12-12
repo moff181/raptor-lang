@@ -1,0 +1,12 @@
+module AnalysisTarget;
+
+enum Color
+{
+	Red,
+	Green,
+}
+
+fn Run(a Color, b Color) bool
+{
+	return a == b;
+}

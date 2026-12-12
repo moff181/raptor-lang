@@ -1,0 +1,23 @@
+module Main;
+
+enum First
+{
+	One,
+	Two
+}
+
+enum Second
+{
+	One,
+	Two
+}
+
+fn Main()
+{
+	a First = First::One;
+	b Second = Second::One;
+
+	if (a == b)
+	{
+	}
+}

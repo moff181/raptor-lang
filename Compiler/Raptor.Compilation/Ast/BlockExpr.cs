@@ -32,7 +32,8 @@ public class BlockExpr : IExpr
                 context.ReturnType,
                 context.Loop,
                 context.UnsafeExtern,
-                context.Reflection),
+                context.Reflection,
+                context.Platform),
             _buildState);
 
         return new BlockCodeGen(codeGens, _buildState, _newScope);

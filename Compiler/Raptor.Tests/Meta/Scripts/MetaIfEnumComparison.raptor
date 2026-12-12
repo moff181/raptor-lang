@@ -1,0 +1,17 @@
+module Main;
+
+extern printf(str i8*, ...);
+
+enum Test
+{
+    One,
+    Two,
+}
+
+fn Main()
+{
+    #if (Test::One == Test::One)
+    {
+        printf(CStr("One == One\n"));
+    }
+}

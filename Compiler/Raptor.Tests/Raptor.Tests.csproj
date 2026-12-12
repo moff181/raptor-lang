@@ -55,6 +55,10 @@
     <None Update="TestCLibrary.lib">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <!-- Linux equivalent of the above, built by build-linux.sh -->
+    <None Update="TestCLibrary.a">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

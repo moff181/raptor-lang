@@ -1,3 +1,4 @@
+using Raptor.Compilation;
 using Raptor.Compilation.BuildLogging;
 
 namespace Raptor.Tests.Meta;
@@ -18,6 +19,7 @@ public class MetaTests
     [TestCase("MetaIfReflectionStruct", "StructReflection\n")]
     [TestCase("Sizeof", "4\n8\n0\n16\n")]
     [TestCase("Default", "x: 0\nptr: 0\nslice: 0\n0\nDone\n")]
+    [TestCase("MetaIfEnumComparison", "One == One\n")]
     public void TestResult(string file, string result)
     {
         TestRunner.TestResult([Path.Combine("Meta/Scripts", $"{file}.raptor")], result);
@@ -74,5 +76,13 @@ public class MetaTests
 
         Assert.AreEqual(0, buildLogs.Length);
         Assert.AreEqual(1, logger.StringLogs.Count(x => x == "Hello, world!"));
+    }
+
+    [Test]
+    public void Os()
+    {
+        var platform = TargetPlatform.DetectHost();
+        string result = platform.OperatingSystem.ToString() + "\n";
+        TestRunner.TestResult([Path.Combine("Meta/Scripts", $"Os.raptor")], result + result);
     }
 }

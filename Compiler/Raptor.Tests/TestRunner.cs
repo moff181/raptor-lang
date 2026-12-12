@@ -16,7 +16,8 @@ public static class TestRunner
         bool isMetaProgram = false,
         bool includeStandardLibrary = false)
     {
-        string exeName = "test.exe";
+        var platform = TargetPlatform.DetectHost();
+        string exeName = platform.ExecutableFileName("test");
 
         // Meta programs compile the final project in the directory of the meta program, then restore the working directory
         string projectDirectory = isMetaProgram
@@ -52,7 +53,11 @@ public static class TestRunner
         }
         finally
         {
-            File.Delete(exeName);
+            // Without an extension (e.g. on Linux) the name can clash with a directory, such as a project called "test"
+            if (File.Exists(exeName))
+            {
+                File.Delete(exeName);
+            }
 
             if (isMetaProgram)
             {
@@ -124,7 +129,7 @@ public static class TestRunner
             new Dictionary<string, string>(),
             false);
 
-        Compiler.Compile(compileOptions, logger, null, new Dictionary<string, string>());
+        Compiler.Compile(compileOptions, logger, null, new Dictionary<string, string>(), TargetPlatform.DetectHost());
 
         return logger.BuildLogs.ToArray();
     }
@@ -133,12 +138,14 @@ public static class TestRunner
     {
         projectDirectory ??= Environment.CurrentDirectory;
 
-        string libPath = Path.Combine(projectDirectory, $"{name}.lib");
+        var platform = TargetPlatform.DetectHost();
+        string libFileName = platform.StaticLibraryFileName(name);
+        string libPath = Path.Combine(projectDirectory, libFileName);
         string manifestPath = Path.Combine(projectDirectory, $"{name}.raptormanifest");
 
         File.Delete(libPath);
         File.Delete(manifestPath);
-        File.Copy(Path.Combine(projectDirectory, "bin", $"{name}.lib"), libPath);
+        File.Copy(Path.Combine(projectDirectory, "bin", libFileName), libPath);
         File.Copy(Path.Combine(projectDirectory, "bin", $"{name}.raptormanifest"), manifestPath);
     }
 

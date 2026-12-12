@@ -11,7 +11,12 @@ public unsafe class IrBuilder
     private readonly LlvmDiBuilderRef _diBuilderRef;
     private readonly LlvmFileRefRepo _fileRefRepo;
 
-    public IrBuilder(LlvmInfo llvmInfo, LlvmFileRefRepo fileRefRepo,     bool debugSymbols, bool isOptimised)
+    public IrBuilder(
+        LlvmInfo llvmInfo,
+        LlvmFileRefRepo fileRefRepo,
+        bool debugSymbols,
+        bool isOptimised,
+        TargetPlatform platform)
     {
         LlvmInfo = llvmInfo;
 
@@ -41,8 +46,16 @@ public unsafe class IrBuilder
                 emptyPtr,
                 emptyPtr);
 
-            // TODO: would probably want to disable this for other operating systems
-            Llvm.AddModuleFlag(llvmInfo.Module, LlvmModuleFlagBehavior.LLVMModuleFlagBehaviorWarning, "CodeView".ToSbytes(), 1);
+            if (platform.OperatingSystem == OperatingSystemKind.Windows)
+            {
+                Llvm.AddModuleFlag(llvmInfo.Module, LlvmModuleFlagBehavior.LLVMModuleFlagBehaviorWarning, "CodeView".ToSbytes(), 1);
+            }
+            else
+            {
+                // Without this (or with the CodeView flag set) LLVM doesn't emit any DWARF debug info
+                const uint dwarfVersion = 5;
+                Llvm.AddModuleFlag(llvmInfo.Module, LlvmModuleFlagBehavior.LLVMModuleFlagBehaviorWarning, "Dwarf Version".ToSbytes(), dwarfVersion);
+            }
         }
 
         BoolType = Llvm.DiBuilderCreateBasicType(_diBuilderRef, "bool".ToSbytes(), 1, DiTypeKinds.Boolean, LlvmDIFlags.LLVMDIFlagTypePassByValue);
@@ -268,6 +281,11 @@ public unsafe class IrBuilder
     public LlvmValueRef CreateStructGEP(LlvmTypeRef elementType, LlvmValueRef ptr, uint idx, string name)
     {
         return Llvm.CreateStructGep(_builderRef, elementType, ptr, idx, name.ToSbytes());
+    }
+
+    public LlvmValueRef CreateExtractValue(LlvmValueRef aggregate, uint idx, string name)
+    {
+        return Llvm.CreateExtractValue(_builderRef, aggregate, idx, name.ToSbytes());
     }
 
     public LlvmValueRef CreateGlobalStringPtr(string str, string name, out int bytesLength)

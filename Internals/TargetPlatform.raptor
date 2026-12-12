@@ -1,0 +1,8 @@
+module __internal_base_module;
+
+// Has to match the C#
+export enum OperatingSystem
+{
+    Windows = 0,
+    Linux = 1,
+}

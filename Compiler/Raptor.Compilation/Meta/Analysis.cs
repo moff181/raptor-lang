@@ -245,6 +245,7 @@ public unsafe struct TypedExpr
         VariableDeclaration = 44,
         While = 45,
         Constraint = 46,
+        EnumComparison = 47,
     }
 }
 
@@ -654,4 +655,11 @@ public unsafe struct TypedConstraintExpr
     public RaptorSlice<RaptorString> GenericArgDescriptions;
     public AccessModifier AccessModifier;
     public RaptorSlice<TypedConstraintFunction> Functions;
+}
+
+public unsafe struct TypedEnumComparisonExpr
+{
+    public TypedExpression* Lhs;
+    public TypedExpression* Rhs;
+    public BinaryOperator Operator;
 }

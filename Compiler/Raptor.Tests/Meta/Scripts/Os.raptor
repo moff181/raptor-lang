@@ -1,0 +1,23 @@
+module Main;
+
+extern printf(str i8*, ...);
+
+fn Main()
+{
+    switch(#os)
+    {
+        case .Windows:
+            printf(CStr("Windows\n"));
+        case .Linux:
+            printf(CStr("Linux\n"));
+    }
+
+    #if(#os == OperatingSystem::Windows)
+    {
+        printf(CStr("Windows\n"));
+    }
+    #else if(#os == OperatingSystem::Linux)
+    {
+        printf(CStr("Linux\n"));
+    }
+}

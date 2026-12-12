@@ -1,0 +1,48 @@
+module Main;
+
+extern printf(str i8*, ...);
+
+enum Test
+{
+	One,
+	Two,
+	Three
+}
+
+fn Main()
+{
+	a Test = Test::Two;
+	b Test = Test::Two;
+	c Test = Test::Three;
+
+	if (a == b)
+	{
+		printf(CStr("a == b\n"));
+	}
+
+	if (a == c)
+	{
+		printf(CStr("a == c\n"));
+	}
+
+	if (a != c)
+	{
+		printf(CStr("a != c\n"));
+	}
+
+	if (a != b)
+	{
+		printf(CStr("a != b\n"));
+	}
+
+	if (Test::One == Test::One)
+	{
+		printf(CStr("One == One\n"));
+	}
+
+	same bool = a == b;
+	if (same)
+	{
+		printf(CStr("same\n"));
+	}
+}

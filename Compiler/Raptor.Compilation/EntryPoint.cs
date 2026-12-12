@@ -23,6 +23,7 @@ public static class EntryPoint
         ModuleRegistry moduleRegistry,
         int? buildLogsAsListPosition,
         Module? metaModule,
+        bool returnsExitCode,
         out string? file)
     {
         file = null;
@@ -60,10 +61,17 @@ public static class EntryPoint
             return;
         }
 
+        // Analysis entry points return the promoted build log list rather than the called function's (void) result
+        TypeRef entryPointReturnType = returnsExitCode
+            ? moduleRegistry.Primitives.I32
+            : buildLogsAsListPosition.HasValue
+                ? moduleRegistry.Primitives.I8.PointerType()
+                : expectedReturnType;
+
         ValueRef entryPoint = ValueRef.AddFunction(
             llvmInfo,
             entryPointName,
-            buildLogsAsListPosition.HasValue ? moduleRegistry.Primitives.Void : moduleRegistry.Primitives.Void,
+            entryPointReturnType,
             inputArgs,
             new ModuleName(string.Empty),
             ExternSource.None,
@@ -117,7 +125,12 @@ public static class EntryPoint
             return;
         }
 
-        if (expectedReturnType == moduleRegistry.Primitives.Void)
+        if (returnsExitCode)
+        {
+            // The process exit code. Without this, it's whatever happens to be in the return register.
+            ValueRef.ConstI32(0, llvmInfo).Return(builder);
+        }
+        else if (expectedReturnType == moduleRegistry.Primitives.Void)
         {
             builder.CreateRetVoid();
         }

@@ -217,7 +217,8 @@ public class FunctionExpr : ITopLevelExpr
                 returnType,
                 context.Loop,
                 context.UnsafeExtern,
-                context.Reflection),
+                context.Reflection,
+                context.Platform),
             _buildState);
 
         if(returnType != context.Primitives.Void && !codeGen.Any(x => x.Branches(context.Primitives)))
