@@ -84,7 +84,9 @@ fn TestLinkedList()
         Add!<i32>(&freeList, 1);
         Add!<i32>(&freeList, 2);
         Add!<i32>(&freeList, 3);
-        FreeLinkedList!<i32>(&freeList);
+
+        nonMutPtr LinkedList!<i32>* = &freeList;
+        Destroy!<i32>(nonMutPtr);
     }
 
     if(freeState.freeCount <= 0)

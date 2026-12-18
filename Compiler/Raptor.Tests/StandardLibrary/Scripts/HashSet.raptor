@@ -74,7 +74,9 @@ fn TestHashSet()
         Add!<i32>(&freeSet, 5);
         Add!<i32>(&freeSet, 5);
         Add!<i32>(&freeSet, 9);
-        FreeHashSet!<i32>(&freeSet);
+
+        nonMutPtr HashSet!<i32>* = &freeSet;
+        Destroy!<i32>(nonMutPtr);
     }
 
     if(freeState.freeCount <= 0)

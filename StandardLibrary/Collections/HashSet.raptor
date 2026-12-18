@@ -14,12 +14,12 @@ export struct HashSet!<T> where HashCode!<T>, comparison<T>
     get count i32;
 }
 
-export fn FreeHashSet!<T>(this HashSet!<T> mut*) where HashCode<T>, comparison<T>
+export fn Destroy!<T>(this HashSet!<T>*) where HashCode<T>, comparison<T>
 {
     for(i in 0..len(&this.data))
     {
         list LinkedList!<T> mut* = &(this.data[i]);
-        FreeLinkedList!<T>(list);
+        Destroy!<T>(list);
     }
 
     FreeArr!<LinkedList!<T>>(this.data, allocator: this.alloc);
@@ -108,7 +108,7 @@ export fn unsafe ResizeHashSet!<T>(set HashSet!<T> mut*, newSlotCount i32) where
     for(i in 0..len(&set.data))
     {
         val LinkedList!<T> mut* = &set.data[i];
-        FreeLinkedList!<T>(val);
+        Destroy!<T>(val);
     }
 
     unsafe(PointerCast)

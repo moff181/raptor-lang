@@ -39,7 +39,7 @@ fn Main()
 	Add!<i32>(&list, 2);
 	Add!<i32>(&list, 3);
 
-	FreeList!<i32>(&list);
+	Destroy!<i32>(&list);
 
 	printf(CStr("alloc count: %d\n"), s.allocCount);
 	printf(CStr("free count: %d\n"), s.freeCount);

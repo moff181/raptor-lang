@@ -1,0 +1,24 @@
+module Main;
+
+extern printf(str i8*);
+
+fn Main()
+{
+	list List!<i32> mut = List!<i32>();
+
+	Add!<i32>(&list, 10);
+	Add!<i32>(&list, 20);
+	Add!<i32>(&list, 30);
+	Add!<i32>(&list, 40);
+	Add!<i32>(&list, 50);
+
+	if(Contains!<i32>(&list, 20))
+	{
+		printf(CStr("List contains 20\n"));
+	}
+	else
+	{
+		printf(CStr("List does not contain 20\n"));
+	}
+}
+

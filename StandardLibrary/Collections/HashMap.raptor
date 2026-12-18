@@ -72,12 +72,12 @@ export struct HashMap!<K, V> where HashCode<K>, comparison<K>
     }
 }
 
-export fn FreeHashMap!<K, V>(this HashMap!<K, V> mut*) where HashCode<K>, comparison<K>
+export fn Destroy!<K, V>(this HashMap!<K, V>*) where HashCode<K>, comparison<K>
 {
     for(i in 0..len(&this.data))
     {
         list LinkedList!<HashMapPair!<K, V>> mut* = &(this.data[i]);
-        FreeLinkedList!<HashMapPair!<K, V>>(list);
+        Destroy!<HashMapPair!<K, V>>(list);
     }
 
     FreeArr!<LinkedList!<HashMapPair!<K, V>>>(this.data, allocator: this.alloc);
@@ -179,7 +179,7 @@ export fn unsafe ResizeHashMap!<K, V>(map HashMap!<K, V> mut*, newSlotCount i32)
     for(i in 0..len(&map.data))
     {
         list LinkedList!<HashMapPair!<K, V>> mut* = &map.data[i];
-        FreeLinkedList!<HashMapPair!<K, V>>(list);
+        Destroy!<HashMapPair!<K, V>>(list);
     }
 
     unsafe(PointerCast)

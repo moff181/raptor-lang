@@ -8,7 +8,7 @@ export struct LinkedList!<T>
     get count i32;
 }
 
-export fn FreeLinkedList!<T>(this LinkedList!<T> mut*)
+export fn Destroy!<T>(this LinkedList!<T>*)
 {
     nextMaybe Maybe!<LinkedListItem!<T> mut*> mut = this.head;
     while(true)

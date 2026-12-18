@@ -77,7 +77,9 @@ fn TestHashMap()
         freeMap var mut = HashMap!<i32, i32>(allocator: allocator);
         Add!<i32, i32>(&freeMap, 1, 100);
         Add!<i32, i32>(&freeMap, 2, 200);
-        FreeHashMap!<i32, i32>(&freeMap);
+
+        nonMutPtr HashMap!<i32, i32>* = &freeMap;
+        Destroy!<i32, i32>(nonMutPtr);
     }
 
     if(freeState.freeCount <= 0)

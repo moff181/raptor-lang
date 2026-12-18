@@ -40,7 +40,7 @@ export fn List!<T>(allocator Allocator = context.globalAllocator) List!<T>
     }
 }
 
-export fn FreeList!<T>(list List!<T> mut*)
+export fn Destroy!<T>(list List!<T>*)
 {
     unsafe(PointerCast, CallUnsafe)
     {
@@ -88,4 +88,22 @@ export fn Add!<T>(list List!<T> mut*, element T)
 export fn Clear!<T>(list List!<T> mut*)
 {
     list.count = 0;
+}
+
+export fn Contains!<T>(list List!<T>*, other T) bool where comparison<T>
+{
+    return Contains!<T>(list, &other);
+}
+
+export fn Contains!<T>(list List!<T>*, other T*) bool where comparison<T>
+{
+    for(i in 0..list.count)
+    {
+        if(list[i] == *other)
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
