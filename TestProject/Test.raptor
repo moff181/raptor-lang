@@ -4,11 +4,13 @@ extern printf(str i8*, ...);
 
 fn Main()
 {
-    switch(#os)
+    list i32[+] mut = List!<i32>(allocator: context.tempAllocator);
+
+    for(i in 0..10)
     {
-        case .Windows:
-            printf(CStr("Windows\n"));
-        case .Linux:
-            printf(CStr("Linux\n"));
+        printf(CStr("%d\n"), i);
+        Add!<i32>(&list, i);
     }
+
+    printf(CStr("Done\n"));
 }

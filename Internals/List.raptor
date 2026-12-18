@@ -74,7 +74,7 @@ export fn Add!<T>(list List!<T> mut*, element T)
             newData T mut[] = SliceFromPointer(ptr, capacity * 2);
 
             Memcpy(*(&newData as i8 mut**), *(&(list.data) as i8**), sizeof!<T>() * capacity);
-            Free!<i8>(*(&(list.data) as i8**));
+            Free!<i8>(*(&(list.data) as i8**), allocator: list.allocator);
 
             list.data = newData;
         }

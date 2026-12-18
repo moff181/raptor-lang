@@ -1,0 +1,16 @@
+module Main;
+
+extern printf(str i8*, ...);
+
+fn Main()
+{
+    list i32[+] mut = List!<i32>(allocator: context.tempAllocator);
+
+    for(i in 0..10)
+    {
+        printf(CStr("%d\n"), i);
+        Add!<i32>(&list, i);
+    }
+
+    printf(CStr("Done\n"));
+}
